@@ -5,6 +5,7 @@ function createSpeechHandler({ endpoint = '', voices = {}, fetchImpl = fetch } =
     const url = new URL(endpoint);
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Invalid speech endpoint');
   }
+  if (!voices || typeof voices !== 'object' || Array.isArray(voices)) throw new Error('Invalid voices configuration');
   for (const [language, voice] of Object.entries(voices)) {
     if (!/^[a-z]{2,3}(?:-[A-Za-z0-9]+)*$/.test(language) || !/^[A-Za-z0-9_-]{1,100}$/.test(voice)) throw new Error('Invalid configured voice');
   }
@@ -15,7 +16,8 @@ function createSpeechHandler({ endpoint = '', voices = {}, fetchImpl = fetch } =
     }
     if (url.pathname !== '/api/speech') return false;
     if (req.method !== 'POST') { req.resume(); json(res, 405, { error: 'Use POST' }); return true; }
-    if (!req.headers.origin || !req.headers['content-type']?.startsWith('application/json')) { req.resume(); json(res, 415, { error: 'Same-origin JSON required' }); return true; }
+    const mediaType = (req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    if (!req.headers.origin || mediaType !== 'application/json') { req.resume(); json(res, 415, { error: 'Same-origin JSON required' }); return true; }
     if (!endpoint) { req.resume(); json(res, 503, { error: 'Neural speech is not configured' }); return true; }
     if (busy) { req.resume(); json(res, 429, { error: 'Speech engine is busy' }); return true; }
     busy = true;
@@ -26,7 +28,7 @@ function createSpeechHandler({ endpoint = '', voices = {}, fetchImpl = fetch } =
       let size = 0, chunks = [];
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > 12000) { json(res, 413, { error: 'Message too large' }); return true; }
+        if (size > 12000) { req.resume(); json(res, 413, { error: 'Message too large' }); return true; }
         chunks.push(chunk);
       }
       let body;

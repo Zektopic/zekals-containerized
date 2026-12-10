@@ -1,5 +1,9 @@
 # zekALS
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Node >= 22](https://img.shields.io/badge/Node-%3E%3D22-339933)
+![Python >= 3.12](https://img.shields.io/badge/Python-%3E%3D3.12-3776AB)
+
 **Accessible communication, at the user's pace.**
 
 zekALS is a local-first communication application for people with ALS and others
@@ -55,6 +59,7 @@ installations; follow the [setup guide](docs/getting-started.md).
 | [Hardware and performance](docs/hardware.md) | CPU/GPU/NPU matrix, profiles, limitations and measurements |
 | [Architecture](docs/architecture.md) | Services, protocol, data flow and native boundary |
 | [Security and privacy](docs/security.md) | Trust boundaries, deployment and reporting |
+| [Security policy](SECURITY.md) | Supported versions and responsible disclosure |
 | [Development](docs/development.md) | Tests, dependencies, contribution and release process |
 | [Troubleshooting](docs/troubleshooting.md) | Camera, speech, access and installation problems |
 | [Migration](docs/migration.md) | Changes from the original intern-project version |
@@ -63,6 +68,17 @@ installations; follow the [setup guide](docs/getting-started.md).
 
 The native Android companion is [zekals-android](https://github.com/Zektopic/zekals-android),
 with its own C++/JNI input processing, offline speech and documentation.
+
+## Repository layout
+
+| Path | Role |
+| --- | --- |
+| `za-frontend/` | Node HTTP/WebSocket server, language packs, accessible UI, unit & Playwright tests |
+| `za-backend/` | Optional Python camera capture, MediaPipe/ONNX inference, filter wrapper and unit tests |
+| `native/gaze-core/` | Optional dependency-free Rust C ABI gaze filter (`zekals-gaze`) |
+| `scripts/` | Model downloader, tracker launcher, filter microbenchmark and release archive script |
+| `examples/language-pack/` | Spanish template pack and JSON Schema for adding languages |
+| `docs/` | Setup, accessibility, speech/languages, hardware, security and validation guides |
 
 ## Project status
 

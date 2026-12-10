@@ -8,9 +8,14 @@ LOG = logging.getLogger(__name__)
 
 
 def verify_model(path, checksum):
-    if not checksum or len(checksum) != 64:
-        raise ValueError("Set MODEL_SHA256 to the reviewed model's SHA-256 digest")
-    if hashlib.sha256(Path(path).read_bytes()).hexdigest() != checksum.lower():
+    if not checksum or len(checksum) != 64 or not all(ch in "0123456789abcdefABCDEF" for ch in checksum):
+        raise ValueError("Set MODEL_SHA256 to the reviewed model's 64-character hex SHA-256 digest")
+    model_path = Path(path)
+    if not model_path.is_file():
+        raise ValueError(f"Model file not found: {path}")
+    with model_path.open("rb") as handle:
+        digest = hashlib.file_digest(handle, "sha256").hexdigest()
+    if digest != checksum.lower():
         raise ValueError("Model checksum mismatch")
 
 

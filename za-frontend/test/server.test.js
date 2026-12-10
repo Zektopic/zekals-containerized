@@ -56,3 +56,15 @@ test('only finite normalized gaze values enter the UI', () => {
   assert.ok(validGaze({ type: 'gaze', valid: true, x: 0.5, y: 1 }));
   for (const x of [NaN, Infinity, -1, 2, '0.5']) assert.ok(!validGaze({ type: 'gaze', valid: true, x, y: 0 }));
 });
+test('empty origin entries fall back to defaults and host check is case-insensitive', async t => {
+  const app = createApplication({ origins: ['', '   '] });
+  app.server.listen(0, '127.0.0.1');
+  await once(app.server, 'listening');
+  t.after(() => app.close());
+  const status = await new Promise((resolve, reject) => {
+    const req = http.request(`http://127.0.0.1:${app.server.address().port}/health`,
+      { headers: { Host: 'LOCALHOST:3000' } }, res => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+    req.on('error', reject); req.end();
+  });
+  assert.equal(status, 200);
+});

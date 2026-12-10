@@ -66,6 +66,8 @@ wheels/
 *.egg
 MANIFEST
 venv/
+.pytest_cache/
+.coverage
 
 
 # IDE

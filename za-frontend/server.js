@@ -31,9 +31,10 @@ function createApplication(options = {}) {
   const publicDir = options.publicDir || path.join(__dirname, 'public');
   const languagesDir = options.languagesDir || path.join(__dirname, 'languages');
   const packs = loadPacks(languagesDir);
-  const origins = new Set(options.origins || ['http://localhost:3000', 'http://127.0.0.1:3000',
+  const rawOrigins = options.origins?.map(value => value.trim()).filter(Boolean);
+  const origins = new Set(rawOrigins?.length ? rawOrigins : ['http://localhost:3000', 'http://127.0.0.1:3000',
     'http://localhost:8080', 'http://127.0.0.1:8080']);
-  const hosts = new Set([...origins].map(origin => new URL(origin).host));
+  const hosts = new Set([...origins].map(origin => new URL(origin).host.toLowerCase()));
   let closed = false, backend = null, reconnect = null, attempts = 0;
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096, perMessageDeflate: false });
   const send = (client, data) => {
@@ -45,7 +46,8 @@ function createApplication(options = {}) {
   const server = http.createServer(async (req, res) => {
     try {
       // Reject DNS rebinding and browser requests from other origins. Remote access is explicit.
-      if (!hosts.has(req.headers.host) || (req.headers.origin && !origins.has(req.headers.origin))) {
+      const hostHeader = req.headers.host?.toLowerCase();
+      if (!hostHeader || !hosts.has(hostHeader) || (req.headers.origin && !origins.has(req.headers.origin))) {
         req.resume(); return json(res, 403, { error: 'Origin or host not allowed' });
       }
       const url = new URL(req.url, 'http://localhost');
@@ -77,7 +79,11 @@ function createApplication(options = {}) {
   server.headersTimeout = 10000;
   server.maxHeadersCount = 40;
   server.on('upgrade', (req, socket, head) => {
-    if (closed || req.url !== '/ws' || !origins.has(req.headers.origin) || !hosts.has(req.headers.host) || wss.clients.size >= 8) {
+    socket.on('error', () => {});
+    let upgradePath = '';
+    try { upgradePath = new URL(req.url, 'http://localhost').pathname; } catch { upgradePath = ''; }
+    const hostHeader = req.headers.host?.toLowerCase();
+    if (closed || upgradePath !== '/ws' || !origins.has(req.headers.origin) || !hostHeader || !hosts.has(hostHeader) || wss.clients.size >= 8) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return;
     }
     wss.handleUpgrade(req, socket, head, client => wss.emit('connection', client));
@@ -137,13 +143,22 @@ function createApplication(options = {}) {
   };
 }
 
+function parseVoicesEnv(raw) {
+  if (!raw || !raw.trim()) return {};
+  let parsed;
+  try { parsed = JSON.parse(raw); } catch { throw new Error('PIPER_VOICES must be valid JSON'); }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('PIPER_VOICES must be a JSON object');
+  return parsed;
+}
+
 function start() {
   const port = Number(process.env.PORT || 3000);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('PORT must be an integer between 0 and 65535');
   const app = createApplication({
-    origins: process.env.ALLOWED_ORIGINS?.split(',').map(value => value.trim()),
+    origins: process.env.ALLOWED_ORIGINS?.split(','),
     backendUrl: process.env.TRACKER_URL, backendToken: process.env.TRACKER_TOKEN,
     language: process.env.LANGUAGE || 'en',
-    handleRequest: createSpeechHandler({ endpoint: process.env.PIPER_URL, voices: JSON.parse(process.env.PIPER_VOICES || '{}') }),
+    handleRequest: createSpeechHandler({ endpoint: process.env.PIPER_URL, voices: parseVoicesEnv(process.env.PIPER_VOICES) }),
   });
   app.server.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`zekALS listening on port ${port}`));
   for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { app.close().catch(() => { process.exitCode = 1; }); });

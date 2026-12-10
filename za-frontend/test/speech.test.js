@@ -56,3 +56,17 @@ test('packs include all requested languages and reject malformed extensions', ()
   assert.throws(() => validatePack({ ...reference, keyboard: [['<script>']] }, 'en.json'));
   assert.throws(() => validatePack({ ...reference, ui: {} }, 'en.json', Object.keys(reference.ui)));
 });
+test('speech requires exact application/json media type and allows charset parameter', async t => {
+  const app = createApplication({ origins: ['http://localhost:3000'], handleRequest: createSpeechHandler({
+    endpoint: 'http://127.0.0.1:5000/synthesize', voices: { en: 'en_US-lessac-medium' },
+    fetchImpl: async () => { const wav = Buffer.alloc(44); wav.write('RIFF'); wav.write('WAVE', 8); return new Response(wav, { status: 200 }); } }) });
+  app.server.listen(0, '127.0.0.1'); await once(app.server, 'listening'); t.after(() => app.close());
+  const post = contentType => new Promise((resolve, reject) => {
+    const req = http.request({ hostname: '127.0.0.1', port: app.server.address().port, path: '/api/speech', method: 'POST',
+      headers: { Host: 'localhost:3000', Origin: 'http://localhost:3000', 'Content-Type': contentType } }, res => {
+      res.resume(); res.on('end', () => resolve(res.statusCode));
+    }); req.on('error', reject); req.end(JSON.stringify({ text: 'Hello', language: 'en', rate: 1 }));
+  });
+  assert.equal(await post('application/json-patch+json'), 415);
+  assert.equal(await post('application/json; charset=utf-8'), 200);
+});

@@ -21,7 +21,7 @@ class GazeFilter:
                 "libzekals_gaze.dylib" if sys.platform == "darwin" else "libzekals_gaze.so")
             default = Path(__file__).resolve().parent.parent / "target" / "release" / name
             try:
-                self.library = ctypes.CDLL(os.environ.get("GAZE_LIBRARY", str(default)))
+                self.library = ctypes.CDLL(os.environ.get("GAZE_LIBRARY") or str(default))
                 self.library.zekals_filter_step.argtypes = [State, ctypes.c_double, ctypes.c_double,
                                                           ctypes.c_double, ctypes.c_double, ctypes.c_uint32]
                 self.library.zekals_filter_step.restype = State
