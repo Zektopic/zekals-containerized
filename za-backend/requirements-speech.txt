@@ -1,2 +1,2 @@
 # Optional local neural voice service; voice files have separate licenses.
-piper-tts[http]==1.8.0
+piper-tts[http]==1.9.0
