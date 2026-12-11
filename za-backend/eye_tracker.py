@@ -16,6 +16,8 @@ from inference import MediaPipeInference, OnnxInference, verify_model
 
 LOG = logging.getLogger("zekals.tracker")
 PROFILES = {"low": (320, 240, 10), "balanced": (640, 480, 20), "high": (960, 720, 30)}
+ENGINES = ("mediapipe", "onnx")
+MODES = ("cpu", "gpu", "npu", "auto")
 
 
 @dataclass
@@ -27,6 +29,17 @@ class Sample:
 
 class Pipeline:
     def __init__(self, profile="low", camera=0, model="", checksum="", engine="mediapipe", mode="cpu", device="CPU"):
+        profile = profile.lower()
+        engine = engine.lower()
+        mode = mode.lower()
+        if profile not in PROFILES:
+            raise ValueError(f"Unsupported profile {profile!r}; choose from {', '.join(PROFILES)}")
+        if engine not in ENGINES:
+            raise ValueError(f"Unsupported engine {engine!r}; choose from {', '.join(ENGINES)}")
+        if mode not in MODES:
+            raise ValueError(f"Unsupported hardware mode {mode!r}; choose from {', '.join(MODES)}")
+        if not isinstance(camera, int) or isinstance(camera, bool) or camera < 0:
+            raise ValueError("Camera index must be a non-negative integer")
         self.width, self.height, self.fps = PROFILES[profile]
         self.camera, self.model, self.checksum = camera, model, checksum
         self.engine, self.mode, self.device = engine, mode, device
@@ -123,6 +136,8 @@ class Pipeline:
 
 async def serve_pipeline(pipeline, host="127.0.0.1", port=8765, token="", stop_event=None):
     from websockets.asyncio.server import serve
+    if not isinstance(port, int) or isinstance(port, bool) or not 0 <= port <= 65535:
+        raise ValueError("WebSocket port must be an integer between 0 and 65535")
     if host not in ("127.0.0.1", "::1", "localhost") and len(token) < 32:
         raise ValueError("A remote tracker requires a TRACKER_TOKEN of at least 32 characters")
 

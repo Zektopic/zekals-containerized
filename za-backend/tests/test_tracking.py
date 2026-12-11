@@ -1,8 +1,12 @@
 import asyncio
+import hashlib
 import math
+import os
 from pathlib import Path
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from eye_tracker import Pipeline, Sample, serve_pipeline
@@ -34,6 +38,30 @@ class TrackingTests(unittest.TestCase):
     def test_checksum_required(self):
         with self.assertRaises(ValueError):
             verify_model("missing", "")
+        with self.assertRaises(ValueError):
+            verify_model("missing", "z" * 64)
+
+    def test_checksum_verifies_and_rejects_mismatch(self):
+        with tempfile.NamedTemporaryFile() as tmp:
+            payload = b"zekals-test-model-bytes"
+            tmp.write(payload)
+            tmp.flush()
+            digest = hashlib.sha256(payload).hexdigest()
+            verify_model(tmp.name, digest.upper())
+            with self.assertRaises(ValueError):
+                verify_model(tmp.name, "0" * 64)
+
+    def test_pipeline_validates_configuration(self):
+        pipeline = Pipeline(profile="LOW", engine="MEDIAPIPE", mode="CPU", camera=0)
+        self.assertEqual((pipeline.width, pipeline.height, pipeline.fps), (320, 240, 10))
+        for kwargs in ({"profile": "ultra"}, {"engine": "torch"}, {"mode": "tpu"}, {"camera": -1}):
+            with self.assertRaises(ValueError):
+                Pipeline(**kwargs)
+
+    def test_empty_gaze_library_env_falls_back_safely(self):
+        with patch.dict(os.environ, {"GAZE_LIBRARY": ""}):
+            filter_ = GazeFilter()
+            self.assertEqual(filter_.step(0.4, 0.6, 10), (0.4, 0.6))
 
     def test_filter_parity_and_invalid_samples(self):
         portable, native = GazeFilter(native=False), GazeFilter()

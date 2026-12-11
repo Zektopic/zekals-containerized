@@ -189,7 +189,7 @@ function connect() {
   };
   socket.onerror = () => { invalidateGaze(); };
 }
-window.addEventListener('pagehide', () => { clearTimeout(reconnectTimer); socket.onclose = null; socket.close(); stopSpeaking(); });
+window.addEventListener('pagehide', () => { clearTimeout(reconnectTimer); if (socket) { socket.onclose = null; socket.close(); } stopSpeaking(); });
 const targets = [[.15,.18],[.85,.18],[.5,.5],[.15,.82],[.85,.82]];
 function nextCalibration(index = 0, samples = []) {
   if (index === targets.length) {
