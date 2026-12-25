@@ -12,10 +12,10 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
-    "ws": "8.23.2"
+    "ws": "8.23.4"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.66.0"
+    "@playwright/test": "1.66.1"
   }
 }
